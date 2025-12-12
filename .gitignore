@@ -1,0 +1,168 @@
+# ==========================================
+# 权重文件 - Model Weights
+# ==========================================
+*.pth
+*.pt
+*.ckpt
+*.bin
+weights/
+checkpoints/
+
+# ==========================================
+# 数据集 - Datasets
+# ==========================================
+dataset_split_new/
+dataset_coco/
+data/
+datasets/
+*.zip
+*.tar.gz
+*.tar
+
+# ==========================================
+# 训练输出 - Training Outputs
+# ==========================================
+output_*/
+runs/
+logs/
+*.log
+tensorboard/
+*.tb-recordings
+wandb/
+
+# ==========================================
+# 推理结果 - Inference Results
+# ==========================================
+inference_results/
+predictions/
+results/
+*.mp4
+*.avi
+*.mov
+*.mkv
+
+# ==========================================
+# 技术报告 - Technical Reports
+# ==========================================
+技术报告*.md
+TRAINING_GUIDE.md
+*.docx
+*.pdf
+
+# ==========================================
+# Python相关 - Python
+# ==========================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# ==========================================
+# 虚拟环境 - Virtual Environments
+# ==========================================
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+.venv
+conda_env/
+
+# ==========================================
+# IDE相关 - IDE and Editor
+# ==========================================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+.project
+.pydevproject
+.settings/
+*.sublime-project
+*.sublime-workspace
+
+# ==========================================
+# Jupyter Notebooks
+# ==========================================
+.ipynb_checkpoints/
+*.ipynb
+*_checkpoint.ipynb
+
+# ==========================================
+# 缓存 - Cache
+# ==========================================
+.cache/
+.pytest_cache/
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.hypothesis/
+*.pot
+
+# ==========================================
+# 环境配置 - Environment and Config
+# ==========================================
+.env
+.env.local
+.env.*.local
+config.local.yaml
+local_config.yaml
+
+# ==========================================
+# 临时文件 - Temporary Files
+# ==========================================
+*.tmp
+*.bak
+*.swp
+*.swo
+*~
+.tmp/
+temp/
+tmp/
+
+# ==========================================
+# SAM2相关（如果是子模块，可以保留）
+# ==========================================
+# 注意：如果sam2是git子模块，请在.gitmodules中配置
+# sam2/  # 取消注释此行以忽略SAM2目录
+
+# ==========================================
+# 系统文件 - System Files
+# ==========================================
+.DS_Store
+Thumbs.db
+*.lnk
+
+# ==========================================
+# 其他
+# ==========================================
+*.o
+*.a
+*.so
+*.dylib
+*.dll
+*.exe
+.coverage
+.tox/
+htmlcov/
