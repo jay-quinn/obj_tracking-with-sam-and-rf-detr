@@ -278,7 +278,7 @@ def main():
 
     # RF-DETR 参数
     parser.add_argument('--model', type=str, default='nano',
-                       choices=['tiny', 'small', 'large', 'base'],
+                       choices=['nano', 'small', 'medium', 'large', 'base'],
                        help='RF-DETR 模型大小')
     parser.add_argument('--weights', type=str,
                        default='/home/nosudo/qianyj/rfdetr_ningde/output_rfdetr_nano/checkpoint_best_ema.pth',
@@ -291,11 +291,11 @@ def main():
 
     # SAM2 参数
     parser.add_argument('--sam2-checkpoint', type=str,
-                       default='/home/nosudo/qianyj/rfdetr_ningde/sam2/sam2/checkpoints/sam2_hiera_large.pt',
-                       help='SAM2 权重路径')
+                       default='/home/nosudo/qianyj/rfdetr_ningde/sam2_logs/coco_finetune/checkpoints/checkpoint_40.pt',
+                       help='SAM2 权重路径（已修改为微调后的checkpoint）')
     parser.add_argument('--sam2-config', type=str,
-                       default='sam2_hiera_l.yaml',
-                       help='SAM2 配置文件')
+                       default='sam2_hiera_s.yaml',
+                       help='SAM2 配置文件（使用小模型配置）')
 
     # 输入输出
     parser.add_argument('--input', type=str, required=True,

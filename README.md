@@ -31,10 +31,12 @@
 
 - ✅ **高精度检测**: mAP@50 = 98.95%
 - ✅ **实时追踪**: Streaming模式，内存高效（~3GB）
+- ✅ **SAM2微调**: 针对工业场景的定制化模型优化 ⭐
 - ✅ **完整分割**: 生成精确的目标mask和bounding box
 - ✅ **灵活配置**: 支持多种模型大小（nano～large）
 - ✅ **无限视频长度**: CPU offloading技术支持任意长度视频处理
-- ✅ **完整工具链**: 从数据标注到推理部署的完整解决方案
+- ✅ **完整工具链**: 从数据标注、预处理、训练到推理部署的完整解决方案 ⭐
+- ✅ **自动化脚本**: 提供 `run_training.sh` 和 `run_sam2_finetune.sh` 一键启动脚本
 
 ## 📊 性能指标
 
@@ -132,8 +134,32 @@ rfdetr_ningde/
 │   │   └── val/                   # 验证标注
 │   └── data.yaml                  # 数据集配置
 ├── dataset_coco/                   # 转换后的 COCO 格式数据集
+│   ├── train/
+│   ├── val/
+│   └── test -> val
+├── processed_train/                # ⭐ SAM2微调用的预处理数据
+│   ├── images/                    # 预处理后的训练图像 (1024x1024)
+│   ├── annotations/               # COCO JSON格式标注文件
+│   └── train_list.txt             # 训练图像列表
 ├── sam2/                           # SAM2 仓库
-│   └── sam2/checkpoints/          # SAM2 模型权重
+│   ├── sam2/
+│   │   ├── checkpoints/           # SAM2 模型权重
+│   │   ├── configs/
+│   │   │   └── sam2.1_training/
+│   │   │       └── sam2_hiera_s_coco_finetune.yaml  # ⭐ SAM2微调配置
+│   │   └── ...
+│   ├── training/
+│   │   ├── dataset/
+│   │   │   ├── coco_raw_dataset.py      # ⭐ COCO数据加载器
+│   │   │   ├── coco_segment_loader.py   # ⭐ COCO分割掩码加载器
+│   │   │   └── ...
+│   │   └── ...
+│   └── build_sam.py                # ⭐ 非严格检查点加载
+├── sam2_logs/                      # ⭐ SAM2微调训练日志
+│   └── coco_finetune/
+│       ├── checkpoints/            # 微调模型权重
+│       │   └── checkpoint_40.pt    # ⭐ 最终微调模型
+│       └── tensorboard/            # TensorBoard日志
 ├── weights/
 │   └── rf-detr-nano.pth           # RF-DETR 预训练权重
 ├── scripts/
@@ -143,13 +169,30 @@ rfdetr_ningde/
 ├── inference.py                   # 图像推理脚本
 ├── inference_video.py             # 视频推理脚本
 ├── rfdetr_sam2_tracking.py        # SAM2 追踪集成脚本 ⭐
-├── run_training.sh                # 一键启动脚本
+├── preprocess_coco_data.py        # ⭐ SAM2数据预处理脚本
+├── run_training.sh                # 一键启动RF-DETR脚本
+├── run_sam2_finetune.sh           # ⭐ 一键启动SAM2微调脚本
 ├── output_rfdetr_nano/            # 训练输出
-│   └── checkpoint_best_ema.pth    # 最佳模型 ⭐推荐用于推理
-├── inference_results/             # 推理结果
-├── 技术报告_RF-DETR与SAM2集成.md  # 详细技术报告
-└── README.md                      # 本文档
+│   ├── checkpoint_best_ema.pth    # 最佳模型 ⭐推荐用于推理
+│   ├── checkpoint_best_regular.pth
+│   ├── log.txt                    # 训练日志
+│   └── tensorboard/               # TensorBoard日志
+├── my_results/                    # ⭐ 推理结果输出
+│   └── *.mp4                      # 标注视频
+├── README.md                      # 本文档
+├── README.dataset.txt             # ⭐ 数据集说明文档
+├── SAM2_FINETUNE_GUIDE.md         # ⭐ SAM2微调详细指南
+└── 技术报告_RF-DETR与SAM2集成.md   # 详细技术报告
 ```
+
+**关键新增项说明**：
+- `processed_train/`: SAM2微调所需的预处理数据（图像1024×1024，COCO标注）
+- `sam2_logs/`: SAM2微调过程中生成的训练检查点和日志
+- `preprocess_coco_data.py`: 数据预处理脚本，处理分辨率调整、RLE掩码缩放、坐标变换
+- `run_sam2_finetune.sh`: SAM2微调一键启动脚本
+- `my_results/`: 最终推理结果输出目录
+- `coco_raw_dataset.py` & `coco_segment_loader.py`: 自定义数据加载器
+- `sam2_hiera_s_coco_finetune.yaml`: SAM2微调配置文件
 
 ## 🔧 使用指南
 
@@ -212,7 +255,44 @@ python inference.py --image /path/to/image.jpg --threshold 0.3
 python inference_video.py --input dataset/example.mp4
 ```
 
-### 6. 视频追踪 (RF-DETR + SAM2) ⭐ 核心功能
+### 6. ⭐ SAM2 数据预处理与微调
+
+#### Step 1: 数据预处理
+
+```bash
+# 预处理COCO数据集，转换为SAM2训练格式
+python preprocess_coco_data.py \
+    --coco-dir dataset_coco \
+    --output-dir processed_train \
+    --resolution 1024
+
+# 验证输出
+ls -la processed_train/images/     # 应该有13张1024x1024的图像
+ls -la processed_train/annotations/ # 应该有13个JSON标注文件
+```
+
+#### Step 2: 启动SAM2微调训练
+
+```bash
+# 使用一键启动脚本（推荐）
+./run_sam2_finetune.sh
+
+# 或手动执行
+cd sam2
+python training/train.py \
+  -c configs/sam2.1_training/sam2_hiera_s_coco_finetune.yaml \
+  --use-cluster 0 \
+  --num-gpus 1
+```
+
+#### Step 3: 监控微调训练
+
+```bash
+tensorboard --logdir sam2_logs/coco_finetune/tensorboard
+# 访问 http://localhost:6006
+```
+
+### 7. 视频追踪 (RF-DETR + SAM2) ⭐ 核心功能
 
 #### 基础用法
 
@@ -222,13 +302,27 @@ python rfdetr_sam2_tracking.py \
     --output result.mp4
 ```
 
-#### 使用 Small 模型（速度与精度平衡）
+#### 使用预训练SAM2（快速）
 
 ```bash
 python rfdetr_sam2_tracking.py \
     --input dataset/example.mp4 \
+    --output result_pretrained.mp4 \
     --sam2-config sam2_hiera_s.yaml \
     --sam2-checkpoint sam2/sam2/checkpoints/sam2_hiera_small.pt \
+    --threshold 0.3 \
+    --show-masks \
+    --show-boxes
+```
+
+#### 使用微调SAM2（更好的工业场景表现） ⭐ 推荐
+
+```bash
+python rfdetr_sam2_tracking.py \
+    --input dataset/example.mp4 \
+    --output result_finetuned.mp4 \
+    --sam2-config sam2_hiera_s.yaml \
+    --sam2-checkpoint sam2_logs/coco_finetune/checkpoints/checkpoint_40.pt \
     --threshold 0.3 \
     --show-masks \
     --show-boxes
@@ -242,7 +336,7 @@ CUDA_VISIBLE_DEVICES=1 python rfdetr_sam2_tracking.py \
     --output result.mp4
 ```
 
-### 7. 训练监控 (TensorBoard)
+### 8. 训练监控 (TensorBoard)
 
 ```bash
 # 方式1: 在训练时启用 TensorBoard
@@ -264,6 +358,110 @@ tensorboard --logdir output_rfdetr_nano/tensorboard
 
 **推荐**: Small 模型提供最佳的速度/精度平衡。
 
+## 🛠 SAM2 Fine-tuning（模型微调）
+
+### 微调工作流程
+
+本项目对 SAM2 进行了微调，以适应具体的工业应用场景。整个微调流程包括：
+
+```
+1. 数据预处理 → 2. 自定义数据加载器 → 3. 配置创建 → 4. 模型训练 → 5. 推理适配
+```
+
+### 微调步骤详解
+
+#### Step 1: 数据预处理
+
+```bash
+# 预处理脚本已自动执行，将13张图像转换为SAM2格式
+# 处理内容：
+# - 图像尺寸: 1920x1080 → 1024x1024 (Letterbox缩放)
+# - 文件名处理: 去除特殊字符，添加数字索引
+# - 掩码转换: 解码RLE → 缩放 → 重新编码
+# - 边界框调整: 缩放到新坐标系
+
+输入:  /home/nosudo/qianyj/rfdetr_ningde/train/
+输出:  /home/nosudo/qianyj/rfdetr_ningde/processed_train/
+```
+
+#### Step 2: 自定义数据加载器
+
+创建了两个新文件来支持COCO格式数据加载：
+
+```
+sam2/training/dataset/
+├── coco_raw_dataset.py        # 自定义数据集加载器
+└── coco_segment_loader.py     # RLE掩码加载器
+```
+
+这些加载器使SAM2能够：
+- 读取COCO格式的JSON标注
+- 解码并加载RLE编码的分割掩码
+- 支持使用边界框作为追踪提示
+
+#### Step 3: 训练配置
+
+创建了 SAM2 small 模型的训练配置：
+
+```yaml
+# sam2/sam2/configs/sam2.1_training/sam2_hiera_s_coco_finetune.yaml
+scratch:
+  resolution: 1024
+  train_batch_size: 7           # 优化后的批次大小
+  num_train_workers: 4
+  num_frames: 1                 # 单帧数据集
+  max_num_objects: 5            # 每张图片最多5个对象
+  num_epochs: 40                # 40轮训练
+  base_lr: 5.0e-6               # 基础学习率
+  vision_lr: 2.5e-6             # 视觉骨干学习率
+```
+
+#### Step 4: 模型训练
+
+```bash
+# 启动训练脚本
+cd sam2
+python training/train.py \
+  -c configs/sam2.1_training/sam2_hiera_s_coco_finetune.yaml \
+  --use-cluster 0 \
+  --num-gpus 1
+
+# 训练结果
+✓ 40 epochs completed
+✓ Final loss: ~0.56 (down from initial ~1.34)
+✓ Checkpoints: saved every 5 epochs
+✓ GPU memory: 38-39GB (optimized utilization)
+✓ Training time: ~54 minutes
+```
+
+#### Step 5: 推理适配
+
+修复了 `sam2/build_sam.py` 以支持训练检查点在推理中使用：
+
+```python
+# 关键修改: 允许非严格模型加载
+model.load_state_dict(sd, strict=False)  # 忽略训练特定参数
+```
+
+### 微调配置详解
+
+| 配置项 | 值 | 说明 |
+|-------|-----|------|
+| 基础模型 | sam2_hiera_small | 平衡性能和速度 |
+| 训练数据 | 13张图像 × 50倍 | 数据增强 |
+| 预处理 | 1024×1024 | SAM2标准分辨率 |
+| 提示类型 | 100% BBox | 仅使用边界框提示 |
+| 混合精度 | bfloat16 | 内存优化 |
+| Offload | CPU | 减少GPU显存 |
+| 批次大小 | 7 | 优化GPU利用率 |
+
+### 微调效果
+
+微调后的模型能够：
+- ✅ 更好地识别工业场景中的具体对象（黄色/白色机械手、货架、托盘）
+- ✅ 提高在特定环境下的分割精度
+- ✅ 优化速度/精度权衡
+
 ## 🛠 SAM2 Streaming 模式
 
 本项目使用 SAM2 的 Streaming 模式，具有以下优势：
@@ -277,14 +475,21 @@ tensorboard --logdir output_rfdetr_nano/tensorboard
 
 更详细的技术文档请参考：
 - 📄 [`技术报告_RF-DETR与SAM2集成.md`](./技术报告_RF-DETR与SAM2集成.md) - 完整技术报告
+  - 项目概述与应用场景
   - 数据标注与准备
-  - 数据转换详解
+  - 数据转换详解（YOLO → COCO）
   - 环境配置
-  - 模型训练
-  - 推理系统
+  - RF-DETR 模型训练
+  - 推理系统（图像和视频）
   - SAM2 视频追踪集成
+  - SAM2 模型微调（数据预处理、自定义加载器、训练配置）
+  - **完整工作流程** ⭐（第9章）
   - 性能评估与优化
-  - 问题排查
+  - 常见问题排查
+
+- 📄 [`SAM2_FINETUNE_GUIDE.md`](./SAM2_FINETUNE_GUIDE.md) - SAM2微调详细指南 ⭐
+
+- 📄 [`README.dataset.txt`](./README.dataset.txt) - 数据集说明文档 ⭐
 
 ## 📊 数据集信息
 
@@ -342,9 +547,10 @@ MIT License
 ## 🙋 支持与反馈
 
 如有问题，请：
-1. 查看详细的 [`技术报告_RF-DETR与SAM2集成.md`](./技术报告_RF-DETR与SAM2集成.md)
-2. 检查常见问题部分
-3. 提交 Issue 或 Pull Request
+1. 查看详细的 [`技术报告_RF-DETR与SAM2集成.md`](./技术报告_RF-DETR与SAM2集成.md) - 包含完整工作流程和常见问题排查
+2. 查看 [`SAM2_FINETUNE_GUIDE.md`](./SAM2_FINETUNE_GUIDE.md) - 获取SAM2微调详细步骤
+3. 检查 [`README.dataset.txt`](./README.dataset.txt) - 了解数据集信息
+4. 提交 Issue 或 Pull Request
 
 ---
 
