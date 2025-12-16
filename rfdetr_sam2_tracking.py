@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-RF-DETR + SAM2 视频追踪脚本
-使用 RF-DETR 检测第一帧的目标，然后使用 SAM2 进行视频追踪
+RF-DETR/YOLO + SAM2 视频追踪脚本
+使用 RF-DETR 或 YOLO 检测第一帧的目标，然后使用 SAM2 进行视频追踪
 """
 
 import argparse
@@ -18,6 +18,9 @@ import shutil
 
 # RF-DETR 导入
 from rfdetr import RFDETRNano, RFDETRSmall, RFDETRMedium, RFDETRLarge, RFDETRBase
+
+# YOLO 导入
+from ultralytics import YOLO
 
 # SAM2 导入
 sys.path.append('/home/nosudo/qianyj/rfdetr_ningde/sam2')
@@ -78,19 +81,20 @@ def extract_video_frames(video_path, frames_dir):
     return video_info, num_frames
 
 
-def detect_first_frame(model, frames_dir, threshold=0.5):
+def detect_first_frame(model, frames_dir, threshold=0.5, detector_type='rfdetr'):
     """
-    使用 RF-DETR 检测第一帧的目标
+    使用 RF-DETR 或 YOLO 检测第一帧的目标
 
     Args:
-        model: RF-DETR 模型
+        model: RF-DETR 或 YOLO 模型
         frames_dir: 帧目录
         threshold: 检测阈值
+        detector_type: 检测器类型 ('rfdetr' 或 'yolo')
 
     Returns:
         detections: supervision.Detections 对象
     """
-    print("\n使用 RF-DETR 检测第一帧...")
+    print(f"\n使用 {detector_type.upper()} 检测第一帧...")
 
     # 读取第一帧
     first_frame_path = Path(frames_dir) / "00000.jpeg"
@@ -98,7 +102,16 @@ def detect_first_frame(model, frames_dir, threshold=0.5):
         raise FileNotFoundError(f"第一帧不存在: {first_frame_path}")
 
     # 推理
-    results = model.predict(str(first_frame_path), threshold=threshold)
+    if detector_type == 'rfdetr':
+        results = model.predict(str(first_frame_path), threshold=threshold)
+    elif detector_type == 'yolo':
+        # YOLO 推理
+        yolo_results = model(str(first_frame_path), conf=threshold, verbose=False)[0]
+
+        # 转换 YOLO 结果为 supervision.Detections 格式
+        results = sv.Detections.from_ultralytics(yolo_results)
+    else:
+        raise ValueError(f"不支持的检测器类型: {detector_type}")
 
     num_detections = len(results)
     print(f"✓ 检测到 {num_detections} 个目标")
@@ -192,6 +205,12 @@ def track_with_sam2(
     mask_annotator = sv.MaskAnnotator(color_lookup=sv.ColorLookup.TRACK) if show_masks else None
     box_annotator = sv.BoxAnnotator(thickness=2, color_lookup=sv.ColorLookup.TRACK) if show_boxes else None
     label_annotator = sv.LabelAnnotator(text_scale=0.5, text_padding=5, color_lookup=sv.ColorLookup.TRACK)
+    trace_annotator = sv.TraceAnnotator(
+        color_lookup=sv.ColorLookup.TRACK,
+        position=sv.Position.CENTER,
+        trace_length=30,  # 显示最近30帧的轨迹
+        thickness=2
+    )
 
     # 创建目标 ID 到类别信息的映射
     obj_id_to_info = {
@@ -259,6 +278,9 @@ def track_with_sam2(
             # 绘制标签
             frame = label_annotator.annotate(frame, detections, labels=labels)
 
+            # 绘制轨迹
+            frame = trace_annotator.annotate(frame, detections)
+
             # 写入帧
             sink.write_frame(frame)
 
@@ -267,27 +289,45 @@ def track_with_sam2(
 
 def main():
     parser = argparse.ArgumentParser(
-        description='RF-DETR + SAM2 视频追踪',
+        description='RF-DETR/YOLO + SAM2 视频追踪',
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 示例用法:
-  python rfdetr_sam2_tracking.py --input dataset/example.mp4 --output result.mp4
-  python rfdetr_sam2_tracking.py --input dataset/example.mp4 --threshold 0.3 --show-masks --show-boxes
+  # 使用 RF-DETR
+  python rfdetr_sam2_tracking.py --detector rfdetr --input dataset/example.mp4 --output result.mp4
+
+  # 使用 YOLO
+  python rfdetr_sam2_tracking.py --detector yolo --input dataset/example.mp4 --output result.mp4
+
+  # 自定义参数
+  python rfdetr_sam2_tracking.py --detector yolo --input dataset/example.mp4 --threshold 0.3 --show-masks --show-boxes
         """
     )
+
+    # 检测器选择
+    parser.add_argument('--detector', type=str, default='rfdetr',
+                       choices=['rfdetr', 'yolo'],
+                       help='选择检测器: rfdetr 或 yolo (默认: rfdetr)')
 
     # RF-DETR 参数
     parser.add_argument('--model', type=str, default='nano',
                        choices=['nano', 'small', 'medium', 'large', 'base'],
-                       help='RF-DETR 模型大小')
+                       help='RF-DETR 模型大小 (仅当 --detector=rfdetr 时使用)')
     parser.add_argument('--weights', type=str,
                        default='/home/nosudo/qianyj/rfdetr_ningde/output_rfdetr_nano/checkpoint_best_ema.pth',
-                       help='RF-DETR 权重路径')
+                       help='RF-DETR 权重路径 (仅当 --detector=rfdetr 时使用)')
+
+    # YOLO 参数
+    parser.add_argument('--yolo-weights', type=str,
+                       default='/home/nosudo/qianyj/rfdetr_ningde/arm_detect_model_1201_16/weights/best.pt',
+                       help='YOLO 权重路径 (仅当 --detector=yolo 时使用)')
+
+    # 通用参数
     parser.add_argument('--data-yaml', type=str,
                        default='/home/nosudo/qianyj/rfdetr_ningde/dataset_split_new/data.yaml',
                        help='data.yaml 路径（用于读取类别名）')
     parser.add_argument('--threshold', type=float, default=0.5,
-                       help='RF-DETR 检测置信度阈值')
+                       help='检测置信度阈值')
 
     # SAM2 参数
     parser.add_argument('--sam2-checkpoint', type=str,
@@ -322,8 +362,9 @@ def main():
         args.show_boxes = True
 
     print("=" * 70)
-    print("RF-DETR + SAM2 视频追踪")
+    print("RF-DETR/YOLO + SAM2 视频追踪")
     print("=" * 70)
+    print(f"检测器: {args.detector.upper()}")
 
     # 检查输入文件
     input_path = Path(args.input)
@@ -356,9 +397,9 @@ def main():
         print(f"  - 帧率: {video_info.fps}")
         print(f"  - 总帧数: {num_frames}")
 
-        # Step 2: 加载 RF-DETR 并检测第一帧
+        # Step 2: 加载检测器并检测第一帧
         print("\n" + "=" * 70)
-        print("步骤 2: RF-DETR 检测第一帧")
+        print(f"步骤 2: {args.detector.upper()} 检测第一帧")
         print("=" * 70)
 
         # 加载类别名称
@@ -367,15 +408,28 @@ def main():
         print(f"类别数量: {len(class_names)}")
         print(f"类别: {', '.join(class_names)}")
 
-        # 加载 RF-DETR 模型
-        print(f"\n加载 RF-DETR 模型: {args.model}")
-        print(f"权重路径: {args.weights}")
-        model_class = MODEL_CLASSES[args.model]
-        rfdetr_model = model_class(pretrain_weights=args.weights)
-        print("✓ RF-DETR 模型加载成功")
+        # 加载检测器模型
+        if args.detector == 'rfdetr':
+            print(f"\n加载 RF-DETR 模型: {args.model}")
+            print(f"权重路径: {args.weights}")
+            model_class = MODEL_CLASSES[args.model]
+            detector_model = model_class(pretrain_weights=args.weights)
+            print("✓ RF-DETR 模型加载成功")
+        elif args.detector == 'yolo':
+            print(f"\n加载 YOLO 模型")
+            print(f"权重路径: {args.yolo_weights}")
+            detector_model = YOLO(args.yolo_weights)
+            print("✓ YOLO 模型加载成功")
+        else:
+            raise ValueError(f"不支持的检测器类型: {args.detector}")
 
         # 检测第一帧
-        detections = detect_first_frame(rfdetr_model, frames_dir, threshold=args.threshold)
+        detections = detect_first_frame(
+            detector_model,
+            frames_dir,
+            threshold=args.threshold,
+            detector_type=args.detector
+        )
 
         if len(detections) == 0:
             print("\n警告: 第一帧没有检测到任何目标！")
@@ -429,14 +483,28 @@ def main():
             print(f"\n保留帧目录: {frames_dir}")
 
 """
-    测试运行代码
-  python rfdetr_sam2_tracking.py \
-    --input dataset/example_10s.mp4 \
-    --sam2-config sam2_hiera_t.yaml \
-    --sam2-checkpoint /home/nosudo/qianyj/rfdetr_ningde/sam2/sam2/checkpoints/sam2_hiera_tiny.pt \
-    --threshold 0.3 \
-    --show-masks \
-    --show-boxes
+测试运行代码
+
+# 使用 RF-DETR
+python rfdetr_sam2_tracking.py \
+  --detector rfdetr \
+  --input dataset/example_10s.mp4 \
+  --sam2-config sam2_hiera_t.yaml \
+  --sam2-checkpoint /home/nosudo/qianyj/rfdetr_ningde/sam2/sam2/checkpoints/sam2_hiera_tiny.pt \
+  --threshold 0.3 \
+  --show-masks \
+  --show-boxes
+
+# 使用 YOLO
+python rfdetr_sam2_tracking.py \
+  --detector yolo \
+  --yolo-weights /home/nosudo/qianyj/rfdetr_ningde/arm_detect_model_1201_16/weights/best.pt \
+  --input dataset/example_10s.mp4 \
+  --sam2-config sam2_hiera_t.yaml \
+  --sam2-checkpoint /home/nosudo/qianyj/rfdetr_ningde/sam2/sam2/checkpoints/sam2_hiera_tiny.pt \
+  --threshold 0.3 \
+  --show-masks \
+  --show-boxes
 """
 
 if __name__ == '__main__':

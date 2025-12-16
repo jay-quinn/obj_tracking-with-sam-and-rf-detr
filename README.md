@@ -30,13 +30,15 @@
 ## ✨ 功能特性
 
 - ✅ **高精度检测**: mAP@50 = 98.95%
-- ✅ **实时追踪**: Streaming模式，内存高效（~3GB）
-- ✅ **SAM2微调**: 针对工业场景的定制化模型优化 ⭐
+- ✅ **实时追踪**: Streaming模式，15 FPS@720p（无防抖），11-12 FPS@720p（启用防抖）
+- ✅ **视频防抖**: 基于光流法的实时视频稳定 ⭐
+- ✅ **轨迹可视化**: 运动轨迹显示和EMA平滑 ⭐
+- ✅ **SAM2微调**: 针对工业场景的定制化模型优化
 - ✅ **完整分割**: 生成精确的目标mask和bounding box
 - ✅ **灵活配置**: 支持多种模型大小（nano～large）
 - ✅ **无限视频长度**: CPU offloading技术支持任意长度视频处理
-- ✅ **完整工具链**: 从数据标注、预处理、训练到推理部署的完整解决方案 ⭐
-- ✅ **自动化脚本**: 提供 `run_training.sh` 和 `run_sam2_finetune.sh` 一键启动脚本
+- ✅ **完整工具链**: 从数据标注、预处理、训练到推理部署的完整解决方案
+- ✅ **自动化脚本**: 提供一键启动脚本，自动管理RTSP流
 
 ## 📊 性能指标
 
@@ -57,17 +59,19 @@ Recall: 99.12%
 | rack | 99.1% |
 | tray | 98.7% |
 
-### 追踪性能 (SAM2 Small)
-- 处理速度: 2.64 FPS (1920x1080)
-- 内存占用: ~3GB (CPU offload)
-- 支持视频长度: 无限制
+### 追踪性能 (SAM2 Small + 实时优化)
+- 处理速度: 15 FPS@720p（无防抖）
+- 处理速度: 11-12 FPS@720p（启用防抖）
+- 内存占用: ~1.8GB GPU显存
+- 支持视频长度: 无限制（streaming模式）
+- 性能提升: 从2.8 FPS → 15 FPS（**~5.4倍提升**）
 
 ## 🚀 快速开始
 
 ### 前置要求
 
 ```
-GPU: NVIDIA RTX 3090 / A100
+GPU: NVIDIA RTX 3090
 CPU: 16核+
 内存: 32GB+
 存储: 100GB+ SSD
@@ -292,7 +296,82 @@ tensorboard --logdir sam2_logs/coco_finetune/tensorboard
 # 访问 http://localhost:6006
 ```
 
-### 7. 视频追踪 (RF-DETR + SAM2) ⭐ 核心功能
+### 7. ⭐ 实时追踪系统（RTSP流 + 轨迹可视化 + 视频防抖）
+
+#### 快速开始（一键启动）
+
+```bash
+# 自动重启RTSP流并运行追踪（推荐）
+./restart_rtsp_and_track.sh 12 200 output.mp4 60 0.2 1 0.3
+#                           ↑FPS ↑帧数 ↑输出  ↑轨迹 ↑bbox ↑防抖 ↑系数
+#                                          长度  平滑  开启
+
+# 参数说明：
+# - 12: 输入流帧率（FPS）
+# - 200: 处理帧数
+# - output.mp4: 输出文件
+# - 60: 轨迹长度（帧数）
+# - 0.2: bbox位置平滑系数（0-1，越小越平滑）
+# - 1: 启用视频防抖（1=启用, 0=禁用）
+# - 0.3: 防抖平滑系数（0-1，越小越平滑）
+```
+
+#### 手动启动（分步骤）
+
+```bash
+# Step 1: 启动RTSP服务器
+cd RTSP && ./mediamtx > mediamtx.log 2>&1 &
+
+# Step 2: 推送输入流（12 FPS匹配处理速度）
+ffmpeg -re -stream_loop -1 -i dataset/example_10s.mp4 \
+  -r 12 -c:v libx264 -preset veryfast \
+  -f rtsp rtsp://127.0.0.1:8554/live &
+
+# Step 3: 运行追踪（带轨迹可视化 + 防抖）
+CUDA_VISIBLE_DEVICES=2 python rfdetr_sam2_save_video.py \
+  --input rtsp://127.0.0.1:8554/live \
+  --output tracked.mp4 \
+  --resize 720 \
+  --enable-trace \
+  --trace-length 60 \
+  --smooth-alpha 0.2 \
+  --enable-stabilization \
+  --stab-alpha 0.3 \
+  --max-frames 200
+```
+
+#### 参数配置说明
+
+| 参数 | 说明 | 默认值 | 推荐值 |
+|------|------|--------|--------|
+| `--input` | 输入视频/RTSP流 | 必填 | rtsp://127.0.0.1:8554/live |
+| `--output` | 输出视频文件 | 必填 | - |
+| `--resize` | 缩放分辨率 | 0 | 720 |
+| `--enable-trace` | 启用轨迹可视化 | false | true |
+| `--trace-length` | 轨迹长度（帧） | 30 | 60 |
+| `--smooth-alpha` | bbox平滑系数 | 0.3 | 0.2 |
+| `--enable-stabilization` | 启用视频防抖 | false | 根据场景 |
+| `--stab-alpha` | 防抖平滑系数 | 0.3 | 0.2-0.4 |
+| `--max-frames` | 最大帧数 | 300 | 200-300 |
+
+#### 配置示例
+
+**基础追踪（无防抖）**：
+```bash
+./restart_rtsp_and_track.sh 12 200 output.mp4 60 0.2 0
+```
+
+**启用防抖（推荐）**：
+```bash
+./restart_rtsp_and_track.sh 12 200 output.mp4 60 0.2 1 0.3
+```
+
+**高抖动场景（更强防抖）**：
+```bash
+./restart_rtsp_and_track.sh 12 200 output.mp4 60 0.2 1 0.2
+```
+
+### 8. 视频追踪 (RF-DETR + SAM2) - 离线模式
 
 #### 基础用法
 
