@@ -85,6 +85,8 @@ pi_heif==1.1.1
 pillow==12.0.0
 pillow-avif-plugin==1.5.2
 platformdirs==4.5.1
+polars==1.36.1
+polars-runtime-32==1.36.1
 polygraphy==0.49.26
 portalocker==3.2.0
 prompt_toolkit==3.0.52
@@ -144,6 +146,8 @@ typing-inspection==0.4.2
 typing_extensions==4.15.0
 tzdata==2025.2
 ufmt==2.0.0b2
+ultralytics==8.3.237
+ultralytics-thop==2.0.18
 urllib3==2.6.1
 usort==1.0.2
 wcwidth==0.2.14
