@@ -59,12 +59,13 @@ Recall: 99.12%
 | rack | 99.1% |
 | tray | 98.7% |
 
-### 追踪性能 (SAM2 Small + 实时优化)
-- 处理速度: 15 FPS@720p（无防抖）
-- 处理速度: 11-12 FPS@720p（启用防抖）
+### 追踪性能 (SAM2 Small + 双线程优化)
+- **1080p处理**: 9.29 FPS (双线程优化后,提升59%)
+- **720p处理**: ~15 FPS（无防抖）
+- **720p处理**: 11-12 FPS（启用防抖）
 - 内存占用: ~1.8GB GPU显存
 - 支持视频长度: 无限制（streaming模式）
-- 性能提升: 从2.8 FPS → 15 FPS（**~5.4倍提升**）
+- 架构优化: 读取和处理线程分离,GPU利用率最大化
 
 ## 🚀 快速开始
 
@@ -183,20 +184,28 @@ rfdetr_ningde/
 │   └── tensorboard/               # TensorBoard日志
 ├── my_results/                    # ⭐ 推理结果输出
 │   └── *.mp4                      # 标注视频
+├── video_processing_service.py    # ⭐ 视频流处理服务
+├── start_service.sh               # ⭐ 服务启动脚本
+├── test_service.py                # ⭐ 服务测试客户端
 ├── README.md                      # 本文档
-├── README.dataset.txt             # ⭐ 数据集说明文档
-├── SAM2_FINETUNE_GUIDE.md         # ⭐ SAM2微调详细指南
+├── README_SERVICE.md              # ⭐ 服务API文档
+├── QUICK_START.md                 # ⭐ 快速开始指南
+├── TEST_RESULTS.md                # ⭐ 测试结果报告
+├── README.dataset.txt             # 数据集说明文档
+├── SAM2_FINETUNE_GUIDE.md         # SAM2微调详细指南
 └── 技术报告_RF-DETR与SAM2集成.md   # 详细技术报告
 ```
 
 **关键新增项说明**：
+- `video_processing_service.py`: Flask视频流处理服务，支持HTTP API
+- `start_service.sh`: 一键启动服务脚本
+- `test_service.py`: 服务测试客户端
+- `README_SERVICE.md`: 完整的服务API文档
+- `QUICK_START.md`: 快速开始指南
+- `TEST_RESULTS.md`: 完整的测试结果报告
 - `processed_train/`: SAM2微调所需的预处理数据（图像1024×1024，COCO标注）
 - `sam2_logs/`: SAM2微调过程中生成的训练检查点和日志
-- `preprocess_coco_data.py`: 数据预处理脚本，处理分辨率调整、RLE掩码缩放、坐标变换
-- `run_sam2_finetune.sh`: SAM2微调一键启动脚本
 - `my_results/`: 最终推理结果输出目录
-- `coco_raw_dataset.py` & `coco_segment_loader.py`: 自定义数据加载器
-- `sam2_hiera_s_coco_finetune.yaml`: SAM2微调配置文件
 
 ## 🔧 使用指南
 
@@ -296,12 +305,123 @@ tensorboard --logdir sam2_logs/coco_finetune/tensorboard
 # 访问 http://localhost:6006
 ```
 
-### 7. ⭐ 实时追踪系统（RTSP流 + 轨迹可视化 + 视频防抖）
+### 7. ⭐ 视频流处理服务（HTTP API + 实时追踪 + 防抖 + 双线程优化）
 
-#### 快速开始（一键启动）
+#### 🚀 一键启动（推荐）
 
 ```bash
-# 自动重启RTSP流并运行追踪（推荐）
+# 完整启动脚本（自动启动所有服务）
+./start_service.sh
+
+# 等待5秒后启动流处理（1080p，无防抖）
+no_proxy=localhost curl -X POST http://localhost:5000/start \
+  -H "Content-Type: application/json" \
+  -d '{
+    "rtsp_url": "rtsp://127.0.0.1:8554/live",
+    "resolution": "1080p",
+    "enable_stabilization": false
+  }'
+
+# 浏览器查看处理后的视频流
+# http://localhost:5000/video_feed
+
+# 查看实时日志（显示读取/处理FPS和性能指标）
+tail -f /tmp/claude/tasks/$(ls -t /tmp/claude/tasks/ | head -1)/output
+```
+
+#### 📋 分步启动（手动控制）
+
+```bash
+# 1. 启动 mediamtx (RTSP服务器) - 只需启动一次
+cd RTSP
+./mediamtx &
+
+# 2. 启动 ffmpeg 推流（10 FPS）
+nohup ffmpeg -re -stream_loop -1 \
+  -i /home/nosudo/qianyj/rfdetr_ningde/dataset/example.mp4 \
+  -r 10 -c:v libx264 -preset veryfast \
+  -b:v 3M -f rtsp rtsp://127.0.0.1:8554/live \
+  > /tmp/ffmpeg.log 2>&1 &
+
+# 3. 启动视频处理服务
+./start_service.sh
+
+# 4. 启动视频流处理
+no_proxy=localhost curl -X POST http://localhost:5000/start \
+  -H "Content-Type: application/json" \
+  -d '{
+    "rtsp_url": "rtsp://127.0.0.1:8554/live",
+    "resolution": "1080p",
+    "enable_stabilization": false
+  }'
+
+# 5. 浏览器查看: http://localhost:5000/video_feed
+```
+
+#### 🎯 服务特性
+
+- ✅ **双线程架构**: 读取和处理分离，接近10 FPS处理速度
+- ✅ **HTTP API**: RESTful接口，易于集成
+- ✅ **实时流处理**: 支持RTSP/本地视频/摄像头
+- ✅ **分辨率配置**: 720p/1080p自由切换
+- ✅ **视频防抖**: 可启用/禁用
+- ✅ **轨迹可视化**: 自动绘制目标运动轨迹
+- ✅ **MJPEG输出**: 浏览器直接查看
+- ✅ **性能监控**: 实时显示读取/处理FPS和耗时统计
+
+#### 📡 API端点
+
+```bash
+# 健康检查
+no_proxy=localhost curl http://localhost:5000/health
+
+# 启动流处理
+no_proxy=localhost curl -X POST http://localhost:5000/start \
+  -H "Content-Type: application/json" \
+  -d '{
+    "rtsp_url": "rtsp://127.0.0.1:8554/live",
+    "resolution": "1080p",
+    "enable_stabilization": false
+  }'
+
+# 停止流处理
+no_proxy=localhost curl -X POST http://localhost:5000/stop
+
+# 获取处理后的视频流（浏览器访问）
+# http://localhost:5000/video_feed
+```
+
+#### 📊 性能监控
+
+```bash
+# 实时查看日志（显示读取/处理FPS）
+tail -f /tmp/claude/tasks/$(ls -t /tmp/claude/tasks/ | head -1)/output
+
+# 示例输出：
+# [读取] 已读取 2783 帧 | FPS: 9.76 | 读取队列: 10/10
+# [处理] 已处理 2659 帧 | FPS: 9.29 | 读取队列: 10/10 | 输出队列: 1/30
+# [耗时] 防抖: 0.0ms | SAM2: 100.7ms | 编码: 4.0ms
+```
+
+#### 🔧 性能优化说明
+
+**双线程架构优化**:
+- **优化前**: 单线程，读取+处理串行，5.85 FPS
+- **优化后**: 双线程，读取和处理并行，9.3 FPS
+- **提升**: 59% 性能提升
+
+**关键指标** (1080p):
+- 读取FPS: 9.76 (接近10 FPS目标)
+- 处理FPS: 9.29
+- SAM2耗时: 100ms/帧
+- 读取队列: 10/10 (满队列，读取不阻塞)
+
+详细文档: [`README_SERVICE.md`](./README_SERVICE.md) | [`QUICK_START.md`](./QUICK_START.md) | [`TEST_RESULTS.md`](./TEST_RESULTS.md)
+
+#### 离线模式（保存视频文件）
+
+```bash
+# 自动重启RTSP流并运行追踪
 ./restart_rtsp_and_track.sh 12 200 output.mp4 60 0.2 1 0.3
 #                           ↑FPS ↑帧数 ↑输出  ↑轨迹 ↑bbox ↑防抖 ↑系数
 #                                          长度  平滑  开启

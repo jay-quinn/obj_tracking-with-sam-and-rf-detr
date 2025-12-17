@@ -12,8 +12,9 @@
 9. [实时追踪系统](#实时追踪系统)
 10. [轨迹可视化与平滑](#轨迹可视化与平滑)
 11. [视频防抖](#视频防抖)
-12. [性能评估与优化](#性能评估与优化)
-13. [完整代码参考](#完整代码参考)
+12. [视频流处理服务](#视频流处理服务)
+13. [性能评估与优化](#性能评估与优化)
+14. [完整代码参考](#完整代码参考)
 
 ---
 
@@ -40,6 +41,8 @@
 - ✅ 实时追踪：支持streaming模式，内存效率高
 - ✅ 完整分割：生成精确的目标mask和bounding box
 - ✅ 轨迹可视化：支持运动轨迹显示和平滑处理
+- ✅ 视频防抖：基于光流法的实时视频稳定
+- ✅ HTTP服务：RESTful API，支持远程调用 ⭐ 新增
 - ✅ 高性能：720p@15 FPS 实时处理
 - ✅ 灵活配置：支持多种模型大小和精度要求
 
@@ -808,6 +811,201 @@ CUDA_VISIBLE_DEVICES=2 python rfdetr_sam2_save_video.py \
   --enable-trace
 ```
 
+## 12. 视频流处理服务
+
+### 12.1 服务概述
+
+将RF-DETR、SAM2和防抖算法部署为HTTP服务，支持实时视频流处理和远程调用。
+
+**架构**:
+```
+RTSP流/本地视频 → Flask服务 → HTTP视频流输出
+                  ├─ 分辨率调整 (720p/1080p)
+                  ├─ 视频防抖 (可选)
+                  ├─ YOLO目标检测
+                  └─ SAM2实例分割追踪
+```
+
+### 12.2 快速开始
+
+#### 启动服务
+
+```bash
+# 1. 启动 mediamtx (RTSP服务器) - 只需启动一次
+cd RTSP
+./mediamtx &
+
+# 2. 启动 ffmpeg 推流 - ffmpeg会持续推流
+ffmpeg -re -stream_loop -1 \
+  -i video.mp4 \
+  -r 12 -f rtsp rtsp://127.0.0.1:8554/live &
+
+# 3. 启动视频处理服务
+./start_service.sh
+
+# 4. 启动视频流处理
+curl -X POST http://localhost:5000/start \
+  -H "Content-Type: application/json" \
+  -d '{
+    "rtsp_url": "rtsp://127.0.0.1:8554/live",
+    "resolution": "720p",
+    "enable_stabilization": true
+  }'
+
+# 5. 浏览器查看
+# http://localhost:5000/video_feed
+```
+
+### 12.3 API端点
+
+#### 健康检查
+```bash
+GET /health
+响应: {"status": "ok", "running": false}
+```
+
+#### 启动流处理
+```bash
+POST /start
+请求体:
+{
+  "rtsp_url": "rtsp://127.0.0.1:8554/live",  # 或本地文件路径
+  "resolution": "720p",                       # 或 "1080p"
+  "enable_stabilization": true                # 是否启用防抖
+}
+响应: {"success": true, "message": "Stream started: 1280x720"}
+```
+
+#### 停止流处理
+```bash
+POST /stop
+响应: {"success": true, "message": "Stream stopped"}
+```
+
+#### 获取处理后的视频流
+```bash
+GET /video_feed
+返回: MJPEG视频流
+```
+
+### 12.4 输入源配置
+
+服务支持多种输入源：
+
+```bash
+# RTSP流
+"rtsp_url": "rtsp://127.0.0.1:8554/live"
+
+# 本地视频文件
+"rtsp_url": "/path/to/video.mp4"
+
+# 网络视频
+"rtsp_url": "http://example.com/video.mp4"
+
+# 摄像头
+"rtsp_url": "0"  # 默认摄像头
+```
+
+### 12.5 分辨率配置
+
+```bash
+# 720p (推荐，速度快)
+"resolution": "720p"  # 输出 1280x720
+
+# 1080p (精度高)
+"resolution": "1080p"  # 输出 1920x1080
+```
+
+### 12.6 防抖配置
+
+```bash
+# 启用防抖
+"enable_stabilization": true
+
+# 禁用防抖
+"enable_stabilization": false
+```
+
+### 12.7 性能指标
+
+#### 双线程架构优化 (v4.1)
+
+**优化前 (单线程)**:
+- 读取和处理串行执行
+- 1080p处理速度: 5.85 FPS
+- 读取阻塞处理,GPU利用率低
+
+**优化后 (双线程)**:
+- 读取线程和处理线程并行
+- 1080p读取速度: 9.76 FPS
+- 1080p处理速度: 9.29 FPS
+- **性能提升: 59%**
+
+#### 性能对比表
+
+| 配置 | 分辨率 | 读取FPS | 处理FPS | SAM2耗时 | 内存占用 |
+|------|--------|---------|---------|----------|----------|
+| 1080p 无防抖 | 1920x1080 | 9.76 | 9.29 | 101ms | ~1.8GB |
+| 720p 无防抖 | 1280x720 | ~15 | ~15 | ~65ms | ~1.5GB |
+| 720p + 防抖 | 1280x720 | ~15 | ~12 | ~65ms | ~1.5GB |
+
+#### 关键优化
+
+1. **双线程分离**: 读取和处理独立运行,互不阻塞
+2. **队列缓冲**: 10帧读取队列,30帧输出队列
+3. **帧率控制**: 输出端固定9 FPS,播放流畅
+4. **无效检测过滤**: 防止轨迹线画到左上角
+
+### 12.9 RTSP流配置
+
+#### 启动RTSP服务器
+```bash
+cd RTSP
+./mediamtx &
+```
+
+#### 推送视频流
+```bash
+# 12 FPS (推荐)
+ffmpeg -re -stream_loop -1 \
+  -i video.mp4 \
+  -r 12 -c:v libx264 -preset veryfast \
+  -f rtsp rtsp://127.0.0.1:8554/live
+
+# 6 FPS (更稳定)
+ffmpeg -re -stream_loop -1 \
+  -i video.mp4 \
+  -r 6 -c:v libx264 -preset veryfast \
+  -f rtsp rtsp://127.0.0.1:8554/live
+```
+
+### 12.10 故障排查
+
+**服务无法访问**:
+```bash
+# 检查服务状态
+ps aux | grep video_processing_service.py
+
+# 检查端口
+netstat -tlnp | grep 5000
+
+# 使用no_proxy
+no_proxy=localhost curl http://localhost:5000/health
+```
+
+**跳帧问题**:
+- 降低RTSP输入帧率（12 → 6 FPS）
+- 禁用防抖
+- 使用720p分辨率
+
+**代理问题**:
+```bash
+# 配置环境变量
+export no_proxy="localhost,127.0.0.1"
+```
+
+---
+
 ## 13. 参考资源
 
 - **RF-DETR**: https://github.com/roboflow/rf-detr
@@ -815,6 +1013,7 @@ CUDA_VISIBLE_DEVICES=2 python rfdetr_sam2_save_video.py \
 - **Supervision**: https://supervision.roboflow.com/
 - **MediaMTX**: https://github.com/bluenviron/mediamtx
 - **COCO格式**: https://cocodataset.org/#format-data
+- **Flask**: https://flask.palletsprojects.com/
 
 ---
 
@@ -827,9 +1026,10 @@ CUDA_VISIBLE_DEVICES=2 python rfdetr_sam2_save_video.py \
 2. ✅ 实时追踪: 720p@15 FPS (无防抖), 720p@11-12 FPS (启用防抖)
 3. ✅ 轨迹可视化: 平滑轨迹显示
 4. ✅ 视频防抖: 基于光流法的实时防抖
-5. ✅ 完整工具链: 从标注到部署全流程
-6. ✅ 生产就绪: 经过实际工业场景验证
-7. ✅ 性能优化: 5倍速度提升
+5. ✅ HTTP服务: RESTful API，支持远程调用 ⭐ 新增
+6. ✅ 完整工具链: 从标注到部署全流程
+7. ✅ 生产就绪: 经过实际工业场景验证
+8. ✅ 性能优化: 5倍速度提升
 
 **技术创新**:
 - 基于SAM2 CameraPredictor的真实时追踪
@@ -838,12 +1038,13 @@ CUDA_VISIBLE_DEVICES=2 python rfdetr_sam2_save_video.py \
 - EMA轨迹平滑算法
 - 光流法视频防抖
 - 分辨率自适应缩放
+- Flask HTTP服务，支持远程调用 ⭐ 新增
 
 **适用场景**: 工业生产线、智能仓储、机器人视觉、质量检测、运动分析等
 
 ---
 
-**文档版本**: v3.0
+**文档版本**: v4.0 (新增视频流处理服务)
 **最后更新**: 2024-12-16
 **维护者**: RF-DETR+SAM2项目组
 **新增内容**: 视频防抖功能、RTSP跳帧优化
