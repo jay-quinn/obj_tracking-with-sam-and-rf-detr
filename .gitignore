@@ -2,11 +2,13 @@
 # 权重文件 - Model Weights
 # ==========================================
 *.pth
-*.pt
 *.ckpt
 *.bin
-weights/
-checkpoints/
+
+# 排除特定的权重文件(使用Git LFS管理)
+*.pt
+!arm_detect_model_1201_16/weights/*.pt
+!sam2_logs/coco_finetune/checkpoints/*.pt
 
 # ==========================================
 # 数据集 - Datasets
