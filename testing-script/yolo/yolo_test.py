@@ -7,9 +7,9 @@ from ultralytics.trackers import BYTETracker  # 导入ByteTrack
 
 # -------------------------- 1. 配置参数（根据你的路径修改） --------------------------
 # INPUT_VIDEO_PATH = "/home/nosudo/huqk/CATL/track/new_shipin/newshipin.mp4"  # 输入视频路径
-INPUT_VIDEO_PATH = "/home/nosudo/huqk/CATL/track/mars_shipin/mars_videos.mp4"  # 输入视频路径
-OUTPUT_VIDEO_PATH = "/home/nosudo/huqk/CATL/track/mars_shipin/finally_1.mp4"  # 最终输出视频
-TRAINED_MODEL_PATH = "/home/nosudo/huqk/CATL/track/yolo11_mars/detect_model_1204_16/weights/best.pt"  # 训练好的best.pt路径
+INPUT_VIDEO_PATH = "../data-pre-process/original_video/shipin.mp4"  # 输入视频路径
+OUTPUT_VIDEO_PATH = "./finally_1.mp4"  # 最终输出视频
+TRAINED_MODEL_PATH = "../checkpoints/yolo/finetuned-model/yolo11n_best.pt"  # 训练好的best.pt路径
 TRACKER_CONFIG_PATH = "bytetrack_custom.yaml"  # ByteTrack配置文件（自动生成）
 
 # -------------------------- 2. 辅助函数：绘制追踪框和文本 --------------------------

@@ -20,7 +20,7 @@ import shutil
 import json
 
 # SAM2 导入
-sys.path.append('/home/nosudo/qianyj/rfdetr_ningde/sam2')
+sys.path.append('./sam2')
 from sam2.build_sam import build_sam2_video_predictor
 
 

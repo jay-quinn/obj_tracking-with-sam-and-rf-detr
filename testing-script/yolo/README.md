@@ -11,6 +11,10 @@
 ## 使用说明
 
 运行测试脚本前，请确保：
-1. 训练好的模型检查点已放置在 `../checkpoints/yolo/` 目录下
-2. 测试数据集已准备在 `../datasets/yolo/test/` 目录下
+1. 训练好的模型检查点已放置在 `../checkpoints/yolo/finetuned-model` 目录下
+2. 测试数据集已准备在 `../data-pre-process/original_video/` 目录下
 3. 相关配置文件已正确设置
+
+## 运行方式示例
+
+python yolo_test.py 

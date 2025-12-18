@@ -1,0 +1,109 @@
+{
+  "info": {
+    "description": "SAM2 tracking annotations converted from YOLO format",
+    "version": "1.0",
+    "year": 2024
+  },
+  "images": [
+    {
+      "id": 1,
+      "file_name": "first.jpg",
+      "width": 1920,
+      "height": 1080
+    }
+  ],
+  "annotations": [
+    {
+      "id": 1,
+      "image_id": 1,
+      "category_id": 0,
+      "bbox": [
+        521.0,
+        6.0,
+        652.0,
+        772.0
+      ],
+      "area": 503343.64,
+      "iscrowd": 0,
+      "segmentation": []
+    },
+    {
+      "id": 2,
+      "image_id": 1,
+      "category_id": 1,
+      "bbox": [
+        1537.0,
+        365.0,
+        382.0,
+        378.0
+      ],
+      "area": 144395.76,
+      "iscrowd": 0,
+      "segmentation": []
+    },
+    {
+      "id": 3,
+      "image_id": 1,
+      "category_id": 2,
+      "bbox": [
+        69.0,
+        213.0,
+        160.0,
+        628.0
+      ],
+      "area": 100479.51,
+      "iscrowd": 0,
+      "segmentation": []
+    },
+    {
+      "id": 4,
+      "image_id": 1,
+      "category_id": 2,
+      "bbox": [
+        276.0,
+        310.0,
+        94.0,
+        457.0
+      ],
+      "area": 42957.69,
+      "iscrowd": 0,
+      "segmentation": []
+    },
+    {
+      "id": 5,
+      "image_id": 1,
+      "category_id": 3,
+      "bbox": [
+        1461.0,
+        678.0,
+        419.0,
+        296.0
+      ],
+      "area": 124023.87,
+      "iscrowd": 0,
+      "segmentation": []
+    }
+  ],
+  "categories": [
+    {
+      "id": 0,
+      "name": "yellow_gripper",
+      "supercategory": "object"
+    },
+    {
+      "id": 1,
+      "name": "white_gripper",
+      "supercategory": "object"
+    },
+    {
+      "id": 2,
+      "name": "rack",
+      "supercategory": "object"
+    },
+    {
+      "id": 3,
+      "name": "tray",
+      "supercategory": "object"
+    }
+  ]
+}
