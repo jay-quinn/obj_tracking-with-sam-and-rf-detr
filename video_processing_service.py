@@ -16,6 +16,9 @@ import threading
 from queue import Queue
 from flask import Flask, Response, request, jsonify
 from ultralytics import YOLO
+import json 
+import os
+from PIL import Image, ImageDraw, ImageFont
 
 sys.path.append('/home/nosudo/qianyj/rfdetr_ningde/sam2')
 from sam2.build_sam import build_sam2_camera_predictor
@@ -103,12 +106,31 @@ class SAM2Tracker:
         self.obj_positions = {}
         self.enable_trace = enable_trace
         self.trace_length = trace_length
-
+        #
+        self.frame_idx = 0
+        self.trajectories = {}
+        self.start_time = time.time()
+        #
         self.mask_annotator = sv.MaskAnnotator(color_lookup=sv.ColorLookup.TRACK)
         self.box_annotator = sv.BoxAnnotator(thickness=2, color_lookup=sv.ColorLookup.TRACK)
-        self.label_annotator = sv.LabelAnnotator(
-            text_scale=0.5, text_padding=5, color_lookup=sv.ColorLookup.TRACK
-        )
+        # self.label_annotator = sv.LabelAnnotator(
+        #     text_scale=0.5, text_padding=5, color_lookup=sv.ColorLookup.TRACK
+        # )
+        try:
+            self.font = ImageFont.truetype("./new_SimHei.ttf", size=20)
+        except Exception as e:
+            print(f"[WARN] 中文字体加载失败: {e}")
+            self.font = ImageFont.load_default()
+
+        self.class_id_to_zh = {
+            0: "黄爪",
+            1: "白爪",
+            2: "出料口",
+            3: "滑轨"
+        } 
+        self.realtime_path = None
+        self.realtime_fp = None
+        self.realtime_lock = threading.Lock()
 
         # 添加轨迹annotator
         if self.enable_trace:
@@ -117,6 +139,80 @@ class SAM2Tracker:
                 trace_length=trace_length,
                 color_lookup=sv.ColorLookup.TRACK
             )
+
+    def _draw_labels_pil(self, frame, boxes, labels):
+        """
+        PIL 绘制中文标签（红底白字）
+        frame: BGR(np.ndarray)
+        boxes: (N,4) xyxy
+        labels: List[str]
+        """
+        img = Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+        draw = ImageDraw.Draw(img)
+
+        for box, text in zip(boxes, labels):
+            x1, y1, x2, y2 = map(int, box)
+
+            # 计算文字尺寸
+            l, t, r, b = draw.textbbox((0, 0), text, font=self.font)
+            tw, th = (r - l), (b - t)
+
+            # 文本左上角（防止出界）
+            x_text = max(0, x1)
+            y_text = max(0, y1 - th - 6)
+
+            # ===== 红色背景（RGB）=====
+            draw.rectangle(
+                [x_text, y_text, x_text + tw + 8, y_text + th + 6],
+                fill=(220, 0, 0)   # 红色背景
+            )
+
+            # ===== 白色字体 =====
+            draw.text(
+                (x_text + 4, y_text + 3),
+                text,
+                font=self.font,
+                fill=(255, 255, 255)  # 白字
+            )
+
+        return cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
+
+    def export_trajectories_json(self, path: str, extra_meta: dict = None):
+        data = {
+            "meta": {
+                "total_frames_seen": int(self.frame_idx),
+                **(extra_meta or {})
+            },
+            "trajectories": self.trajectories
+        }
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+
+    def start_realtime_save(self, path: str):
+        """开启实时保存：JSONL 追加写入"""
+        self.realtime_path = path
+        # 追加写，行缓冲（buffering=1）：每写一行就尽量落盘
+        self.realtime_fp = open(path, "a", encoding="utf-8", buffering=1)
+
+    def write_realtime_point(self, obj_id: int, point: dict):
+        """写入一条轨迹点（JSONL）"""
+        if self.realtime_fp is None:
+            return
+        rec = {"obj_id": int(obj_id), **point}
+        line = json.dumps(rec, ensure_ascii=False)
+        with self.realtime_lock:
+            self.realtime_fp.write(line + "\n")
+            self.realtime_fp.flush()  # 关键：尽量实时落盘
+
+    def close_realtime_save(self):
+        """关闭实时保存文件"""
+        if self.realtime_fp is not None:
+            with self.realtime_lock:
+                try:
+                    self.realtime_fp.flush()
+                finally:
+                    self.realtime_fp.close()
+            self.realtime_fp = None
 
     def _smooth_bbox(self, obj_id, bbox):
         if obj_id not in self.obj_positions:
@@ -146,15 +242,22 @@ class SAM2Tracker:
             else:
                 self.sam2_model.add_new_prompt(frame_idx=0, obj_id=obj_id, bbox=box)
 
-            class_name = (self.class_names[class_id]
-                         if class_id < len(self.class_names)
-                         else f"class_{class_id}")
+            # class_name = (self.class_names[class_id]
+            #              if class_id < len(self.class_names)
+            #              else f"class_{class_id}")
+
+            class_name = self.class_id_to_zh.get(
+                int(class_id),
+                f"未知类别_{class_id}"
+                )
 
             self.obj_id_to_info[obj_id] = {
                 'class_id': int(class_id),
                 'class_name': class_name,
                 'confidence': float(confidence)
             }
+            #
+            self.trajectories.setdefault(int(obj_id),[])
 
         self.initialized = True
 
@@ -173,6 +276,11 @@ class SAM2Tracker:
             masks = masks.squeeze(1)
 
         xyxy = sv.mask_to_xyxy(masks=masks)
+
+
+        #获取中心点----------------
+        
+        #-------------------------
 
         # 过滤有效检测
         valid_indices = []
@@ -197,6 +305,7 @@ class SAM2Tracker:
                 valid_indices.append(idx)
 
         if len(valid_obj_ids) == 0:
+            self.frame_idx+=1
             return frame
 
         smoothed_xyxy = np.array(smoothed_xyxy)
@@ -208,6 +317,41 @@ class SAM2Tracker:
             tracker_id=np.array(valid_obj_ids, dtype=int)
         )
 
+
+        #
+        for obj_id, box in zip(valid_obj_ids, smoothed_xyxy):
+            x1, y1, x2, y2 = box.tolist()
+            cx = float((x1 + x2) / 2.0)
+            cy = float((y1 + y2) / 2.0)
+
+            info = self.obj_id_to_info.get(int(obj_id), {})
+        #     self.trajectories.setdefault(int(obj_id), []).append({
+        #         "frame": int(self.frame_idx),
+        #         "cx": cx,
+        #         "cy": cy,
+        #         "xyxy": [float(x1), float(y1), float(x2), float(y2)],  # 可选：方便复查
+        #         "class_id": info.get("class_id"),
+        #         "class_name": info.get("class_name"),
+        # })
+            
+
+            pt = {
+                "frame": int(self.frame_idx),
+                "cx": cx,
+                "cy": cy,
+                "xyxy": [float(x1), float(y1), float(x2), float(y2)],
+                "class_id": info.get("class_id"),
+                "class_name": info.get("class_name"),
+            }
+
+            # 原来的：存到内存（不删）
+            self.trajectories.setdefault(int(obj_id), []).append(pt)
+
+            # 新增的：实时写入文件（只加这一行）
+            self.write_realtime_point(int(obj_id), pt)
+
+        #
+
         labels = []
         for obj_id in valid_obj_ids:
             if obj_id in self.obj_id_to_info:
@@ -218,12 +362,13 @@ class SAM2Tracker:
 
         frame = self.mask_annotator.annotate(frame, detections)
         frame = self.box_annotator.annotate(frame, detections)
-        frame = self.label_annotator.annotate(frame, detections, labels=labels)
+        # frame = self.label_annotator.annotate(frame, detections, labels=labels)
+        frame = self._draw_labels_pil(frame, smoothed_xyxy, labels)
 
         # 绘制轨迹
         if self.enable_trace:
             frame = self.trace_annotator.annotate(frame, detections)
-
+        self.frame_idx+=1   #加一帧
         return frame
 
 
@@ -241,6 +386,8 @@ class VideoProcessingService:
         self.running = False
         self.read_queue = Queue(maxsize=10)  # 读取队列
         self.frame_queue = Queue(maxsize=30)  # 输出队列
+
+        self.traj_json_path = "./trajectories.json"
 
     def start_stream(self, rtsp_url, resolution='720p', enable_stabilization=True):
         """启动视频流处理"""
@@ -274,6 +421,12 @@ class VideoProcessingService:
             enable_trace=self.config.get('enable_trace', True),
             trace_length=self.config.get('trace_length', 60)
         )
+
+        # ===== 新增：开启实时轨迹写入 =====
+        self.traj_jsonl_path = "./trajectories_realtime.jsonl"
+        self.tracker.start_realtime_save(self.traj_jsonl_path)
+
+
 
         if enable_stabilization:
             self.stabilizer = VideoStabilizer(smooth_alpha=self.config['stab_alpha'])
@@ -404,7 +557,24 @@ class VideoProcessingService:
         self.running = False
         if self.cap:
             self.cap.release()
-        return True, "Stream stopped"
+
+
+        if self.tracker is not None:
+            try:
+                self.tracker.close_realtime_save()
+                self.tracker.export_trajectories_json(
+                    self.traj_json_path,
+                    extra_meta={
+                        "rtsp_url": getattr(self, "rtsp_url", None),
+                        "proc_width": getattr(self, "proc_width", None),
+                        "proc_height": getattr(self, "proc_height", None),
+                    }
+                )
+            
+            except Exception as e:
+                return False, f"Stream stopped but failed to save trajectories: {e}"
+        
+        return True, f"Stream stopped.Trajectories saved to {self.traj_json_path}"
 
 
 # Flask应用
