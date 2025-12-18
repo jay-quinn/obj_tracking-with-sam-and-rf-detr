@@ -1,71 +1,164 @@
 #!/usr/bin/env python3
 """
-YOLO to COCO 格式转换工具
+将 YOLO 数据集（train/val/test 子目录，含 images/ 与 labels/）转换为 COCO/SAM 结构：
+datasets/sam/<split>/images/
+datasets/sam/<split>/annotations/_annotations.coco.json
 
-该脚本将YOLO格式的标注数据转换为COCO格式，以便在不同框架中使用。
+YOLO 标注格式：<class> <cx> <cy> <w> <h> （归一化 0-1）
+COCO bbox 格式： [x, y, w, h] 像素坐标
 """
 
-import os
-import json
 import argparse
+import json
+import shutil
 from pathlib import Path
+from typing import Dict, List, Optional, Tuple
+
+import cv2
+
+IMG_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp"}
 
 
-def yolo_to_coco(input_dir, output_file):
-    """
-    将YOLO格式转换为COCO格式
-    
-    Args:
-        input_dir (str): YOLO数据集目录路径
-        output_file (str): 输出COCO格式JSON文件路径
-    """
-    
-    # COCO数据结构
-    coco_data = {
-        "info": {
-            "description": "Dataset converted from YOLO to COCO format",
-            "version": "1.0",
-            "year": 2024,
-        },
-        "licenses": [{
-            "id": 1,
-            "name": "Unknown",
-            "url": ""
-        }],
+def load_classes(path: Optional[Path]) -> Dict[int, str]:
+    if path is None:
+        return {}
+    names = [ln.strip() for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    return {i: name for i, name in enumerate(names)}
+
+
+def parse_yolo_line(line: str) -> Optional[Tuple[int, float, float, float, float]]:
+    parts = line.strip().split()
+    if len(parts) != 5:
+        return None
+    try:
+        cls = int(parts[0])
+        cx, cy, w, h = map(float, parts[1:])
+    except ValueError:
+        return None
+    return cls, cx, cy, w, h
+
+
+def yolo_to_coco_bbox(cls: int, cx: float, cy: float, w: float, h: float, img_w: int, img_h: int):
+    cx_px, cy_px = cx * img_w, cy * img_h
+    w_px, h_px = w * img_w, h * img_h
+    x1, y1 = cx_px - w_px / 2, cy_px - h_px / 2
+    return cls, x1, y1, w_px, h_px, w_px * h_px
+
+
+def collect_images(images_dir: Path) -> List[Path]:
+    files: List[Path] = []
+    for ext in IMG_EXTS:
+        files.extend(images_dir.rglob(f"*{ext}"))
+    return sorted(files)
+
+
+def convert_split(split: str, yolo_root: Path, sam_root: Path, class_names: Dict[int, str]):
+    images_dir = yolo_root / split / "images"
+    labels_dir = yolo_root / split / "labels"
+    if not images_dir.exists() or not labels_dir.exists():
+        print(f"[{split}] 跳过，未找到 images 或 labels 目录")
+        return
+
+    out_img_dir = sam_root / split / "images"
+    out_ann_dir = sam_root / split / "annotations"
+    out_ann_dir.mkdir(parents=True, exist_ok=True)
+    out_img_dir.mkdir(parents=True, exist_ok=True)
+
+    coco = {
+        "info": {"description": f"YOLO {split} to COCO", "version": "1.0"},
         "images": [],
         "annotations": [],
-        "categories": []
+        "categories": [],
     }
-    
-    # TODO: 添加实际的转换逻辑
-    # 这里应该包含读取YOLO标注文件、转换坐标格式、构建COCO结构等代码
-    
-    # 示例类别（根据实际情况修改）
-    categories = [
-        {"id": 1, "name": "object_class_1", "supercategory": "object"},
-        {"id": 2, "name": "object_class_2", "supercategory": "object"}
-    ]
-    
-    coco_data["categories"] = categories
-    
-    # 写入JSON文件
-    with open(output_file, 'w') as f:
-        json.dump(coco_data, f, indent=2)
-    
-    print(f"COCO格式数据已保存至: {output_file}")
+
+    used_cats = set()
+    image_id = 1
+    ann_id = 1
+
+    images = collect_images(images_dir)
+    print(f"[{split}] 发现图像 {len(images)} 张")
+
+    for img_path in images:
+        rel = img_path.relative_to(images_dir)
+        label_path = labels_dir / rel.with_suffix(".txt")
+        if not label_path.exists():
+            print(f"[{split}] 警告：缺少标注，跳过 {rel}")
+            continue
+
+        img = cv2.imread(str(img_path))
+        if img is None:
+            print(f"[{split}] 警告：无法读取图像，跳过 {rel}")
+            continue
+        h, w = img.shape[:2]
+
+        # 拷贝图像
+        dst_img = out_img_dir / rel
+        dst_img.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(img_path, dst_img)
+
+        coco["images"].append(
+            {
+                "id": image_id,
+                "file_name": rel.as_posix(),
+                "width": w,
+                "height": h,
+            }
+        )
+
+        lines = label_path.read_text(encoding="utf-8").splitlines()
+        for line in lines:
+            parsed = parse_yolo_line(line)
+            if parsed is None:
+                continue
+            cls, cx, cy, bw, bh = parsed
+            cls, x, y, bw_px, bh_px, area = yolo_to_coco_bbox(cls, cx, cy, bw, bh, w, h)
+            coco["annotations"].append(
+                {
+                    "id": ann_id,
+                    "image_id": image_id,
+                    "category_id": cls,
+                    "bbox": [x, y, bw_px, bh_px],
+                    "area": area,
+                    "iscrowd": 0,
+                }
+            )
+            used_cats.add(cls)
+            ann_id += 1
+
+        image_id += 1
+
+    for cid in sorted(used_cats):
+        coco["categories"].append(
+            {"id": cid, "name": class_names.get(cid, f"class_{cid}"), "supercategory": "object"}
+        )
+
+    out_json = out_ann_dir / "_annotations.coco.json"
+    out_json.write_text(json.dumps(coco, indent=2), encoding="utf-8")
+    print(
+        f"[{split}] 完成：images={len(coco['images'])}, "
+        f"annotations={len(coco['annotations'])}, categories={len(coco['categories'])}, "
+        f"输出={out_json}"
+    )
 
 
 def main():
-    parser = argparse.ArgumentParser(description='将YOLO格式标注转换为COCO格式')
-    parser.add_argument('--input_dir', type=str, required=True, 
-                        help='YOLO数据集目录路径')
-    parser.add_argument('--output_file', type=str, required=True,
-                        help='输出COCO格式JSON文件路径')
-    
+    parser = argparse.ArgumentParser(description="Convert YOLO (train/val/test) to COCO/SAM structure")
+    parser.add_argument("--yolo-root", type=Path, default=Path("datasets/yolo"), help="含 train/val/test 的 YOLO 根目录")
+    parser.add_argument("--sam-root", type=Path, default=Path("datasets/sam"), help="输出 SAM 结构根目录")
+    parser.add_argument("--classes-file", type=Path, help="类别名称文件（每行一个类名），可选")
     args = parser.parse_args()
-    
-    yolo_to_coco(args.input_dir, args.output_file)
+
+    class_names = load_classes(args.classes_file)
+
+    for split in ["train", "val", "test"]:
+        convert_split(split, args.yolo_root, args.sam_root, class_names)
 
 
 if __name__ == "__main__":
     main()
+
+# 使用示例
+# python datasets/utils/yolo_to_coco.py \
+#   --yolo-root datasets/yolo \
+#   --sam-root datasets/sam \
+#   --classes-file classes.txt   # 可选
