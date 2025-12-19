@@ -1,0 +1,5 @@
+train: /home/nosudo/qianyj/rfdetr_ningde/datasets/yolo/dataset_split/images/train
+val: /home/nosudo/qianyj/rfdetr_ningde/datasets/yolo/dataset_split/images/val
+
+nc: 4
+names: ['yellow_gripper','white_gripper','rack','tray']

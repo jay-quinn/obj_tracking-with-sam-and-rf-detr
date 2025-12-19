@@ -13,10 +13,10 @@
 # ==========================================
 # 数据集 - Datasets
 # ==========================================
-dataset_split_new/
-dataset_coco/
-data/
-datasets/
+# dataset_split_new/
+# dataset_coco/
+# data/
+# datasets/
 *.zip
 *.tar.gz
 *.tar
@@ -38,10 +38,10 @@ wandb/
 inference_results/
 predictions/
 results/
-*.mp4
-*.avi
-*.mov
-*.mkv
+# *.mp4
+# *.avi
+# *.mov
+# *.mkv
 
 # ==========================================
 # 技术报告 - Technical Reports
