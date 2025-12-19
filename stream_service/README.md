@@ -1,25 +1,41 @@
-# 流媒体服务目录 (stream-service)
+# 视频流处理服务
 
-该目录包含用于实时视频流处理的所有服务组件。
+Flask 服务，集成 YOLO 检测、SAM2 分割、视频稳定化和目标追踪。
 
-## 目录结构
+## 模块结构
 
-该目录包含以下Python模块：
-- 视频稳定化处理模块
-- YOLO目标检测模块
-- SAM图像分割模块
-- 移动状态计算模块
-- 计时和状态管理模块
+```
+stream_service/
+├── __init__.py          # 包初始化
+├── app.py               # Flask 主服务
+├── stabilization.py     # 视频稳定化模块
+├── sam_segmenter.py     # SAM2 追踪模块
+├── motion_analyzer.py   # 运动分析模块
+└── timer.py             # 计时器模块
+```
 
-## 功能说明
+## 快速开始
 
-这些模块协同工作，处理来自RTSP流的视频数据，执行以下任务：
-1. 视频稳定化处理
-2. 目标检测和跟踪
-3. 图像分割
-4. 状态分析和计时
-5. 结果可视化
+**推荐：使用一键启动**
 
-## 使用方法
+```bash
+# 从项目根目录启动所有服务
+cd /home/nosudo/qianyj/rfdetr_ningde
+python main.py
+```
 
-这些模块由项目根目录的 [main.py](file:///home/ljy/ningde1/main.py) 调用，通过配置文件或命令行参数指定RTSP流地址和其他参数。
+访问视频流：http://localhost:5001/video_feed
+
+
+## API
+
+- `POST /start` - 启动流处理
+- `POST /stop` - 停止流处理
+- `GET /video_feed` - 获取处理后的视频流
+- `GET /health` - 健康检查
+
+## 模块说明
+
+- **stabilization.py**: VideoStabilizer 类，基于光流法的视频稳定化
+- **sam_segmenter.py**: SAM2Tracker 类，实时目标追踪和分割
+- **app.py**: Flask 服务主程序，整合所有模块

@@ -15,9 +15,9 @@ scratch:
 
 dataset:
   # PATHS to Dataset
-  img_folder: /home/nosudo/qianyj/rfdetr_ningde/processed_train/images
-  gt_folder: /home/nosudo/qianyj/rfdetr_ningde/processed_train/annotations
-  file_list_txt: /home/nosudo/qianyj/rfdetr_ningde/processed_train/train_list.txt
+  img_folder: /home/nosudo/qianyj/rfdetr_ningde/datasets/sam/processed/images
+  gt_folder: /home/nosudo/qianyj/rfdetr_ningde/datasets/sam/processed/annotations
+  file_list_txt: /home/nosudo/qianyj/rfdetr_ningde/datasets/sam/processed/train_list.txt
   multiplier: 50             # Repeat 13 images 50x = 650 samples
 
 # Video transforms

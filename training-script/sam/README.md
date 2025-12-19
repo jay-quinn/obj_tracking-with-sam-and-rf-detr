@@ -1,17 +1,26 @@
-# SAM训练脚本目录 (sam)
+# SAM2 训练脚本
 
-该目录包含所有用于训练SAM模型的脚本。
+## 快速开始
 
-## 脚本类型
+```bash
+cd /home/nosudo/qianyj/rfdetr_ningde/training-script/sam
 
-1. **训练脚本** - 主要的训练入口脚本
-2. **数据处理脚本** - 数据预处理和格式转换相关脚本
-3. **验证脚本** - 训练过程中验证模型性能的脚本
-4. **可视化脚本** - 训练过程可视化脚本
+# 激活环境
+source /home/nosudo/qianyj/miniconda3/bin/activate rf_detr
 
-## 使用说明
+# 使用 GPU 2 训练
+CUDA_VISIBLE_DEVICES=2 bash train_sam2.sh
+```
 
-运行训练脚本前，请确保：
-1. 数据集已正确准备并放置在 `../datasets/sam/` 目录下
-2. 模型检查点目录 `../checkpoints/sam/` 可写
-3. 配置文件已正确设置
+## 配置
+
+- 配置文件：`../../sam2/sam2/configs/sam2.1_training/sam2_hiera_s_coco_finetune.yaml`
+- 数据集：`../../datasets/sam/processed/`
+- 输出：`../../sam2_logs/coco_finetune/checkpoints/`
+- Epochs: 40 | Batch: 7
+
+## 依赖
+
+```bash
+pip install submitit==1.5.3
+```

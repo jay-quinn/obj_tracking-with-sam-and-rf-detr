@@ -1,17 +1,24 @@
-# YOLO训练脚本目录 (yolo)
+# YOLO 训练脚本
 
-该目录包含所有用于训练YOLO模型的脚本。
+## 快速开始
 
-## 脚本类型
+```bash
+cd /home/nosudo/qianyj/rfdetr_ningde/training-script/yolo
 
-1. **训练脚本** - 主要的训练入口脚本
-2. **数据处理脚本** - 数据预处理和增强相关脚本
-3. **验证脚本** - 训练过程中验证模型性能的脚本
-4. **可视化脚本** - 训练过程可视化脚本
+# 激活环境
+source /home/nosudo/qianyj/miniconda3/bin/activate rf_detr
 
-## 使用说明
+# 使用 GPU 3 训练
+CUDA_VISIBLE_DEVICES=3 python train_yolo.py \
+  --data ../../datasets/yolo/dataset_split/data.yaml \
+  --epochs 50 \
+  --batch 8 \
+  --device 0
+```
 
-运行训练脚本前，请确保：
-1. 数据集已正确准备并放置在 `../datasets/yolo/` 目录下
-2. 模型检查点目录 `../checkpoints/yolo/` 可写
-3. 配置文件（如yaml文件）已正确设置
+## 配置
+
+- 数据集：`../../datasets/yolo/dataset_split/data.yaml`
+- 预训练模型：`yolo11n.pt`
+- 输出：`../../checkpoints/yolo/finetuned-model/yolo_train/`
+- Epochs: 50 | Batch: 8 | Classes: 4
