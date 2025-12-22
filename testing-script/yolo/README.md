@@ -17,4 +17,8 @@
 
 ## 运行方式示例
 
-python yolo_test.py 
+python yolo_test.py \
+  --input-video ../data-pre-process/original_video/shipin.mp4 \
+  --output-video ./finally_1.mp4 \
+  --model-path ../checkpoints/yolo/finetuned-model/yolo11n_best.pt \
+  --tracker-config bytetrack_custom.yaml \
