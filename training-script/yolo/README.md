@@ -22,3 +22,17 @@ CUDA_VISIBLE_DEVICES=3 python train_yolo.py \
 - 预训练模型：`yolo11n.pt`
 - 输出：`../../checkpoints/yolo/finetuned-model/yolo_train/`
 - Epochs: 50 | Batch: 8 | Classes: 4
+
+## 使用方法
+
+1. cd ../training-script/yolo/ultralytics
+2. pip install -e .
+3. 
+## 标准yolo11模型
+python train_yolo.py --data ../datasets/yolo --model 'yolo11n.pt'
+## 模型yolo11_0
+python train_yolo.py --data ../datasets/yolo --model "./cfg/models/11/yolo11 copy.yaml"
+## 模型yolo11_1
+python train_yolo.py --data ../datasets/yolo --model "./cfg/models/11/yolo11_1.yaml"
+## 模型yolo11_2
+python train_yolo.py --data ../datasets/yolo --model "./cfg/models/11/yolo11_2.yaml"
