@@ -15,9 +15,9 @@ scratch:
 
 dataset:
   # PATHS to Dataset
-  img_folder: /home/nosudo/qianyj/rfdetr_ningde/datasets/sam/processed/images
-  gt_folder: /home/nosudo/qianyj/rfdetr_ningde/datasets/sam/processed/annotations
-  file_list_txt: /home/nosudo/qianyj/rfdetr_ningde/datasets/sam/processed/train_list.txt
+  img_folder: /home/nosudo/qianyj/rfdetr_ningde/datasets/sam2/images
+  gt_folder: /home/nosudo/qianyj/rfdetr_ningde/datasets/sam2/annotations
+  file_list_txt: /home/nosudo/qianyj/rfdetr_ningde/datasets/sam2/train_list.txt
   multiplier: 50             # Repeat 13 images 50x = 650 samples
 
 # Video transforms
@@ -310,13 +310,13 @@ trainer:
 
       state_dict:
         _target_: training.utils.checkpoint_utils.load_checkpoint_and_apply_kernels
-        checkpoint_path: /home/nosudo/qianyj/rfdetr_ningde/sam2/sam2/checkpoints/sam2_hiera_small.pt
+        checkpoint_path: /home/nosudo/qianyj/rfdetr_ningde/checkpoints/sam/original-model/sam2_hiera_small.pt
         ckpt_state_dict_keys: ['model']
 
 launcher:
   num_nodes: 1
   gpus_per_node: 1
-  experiment_log_dir: /home/nosudo/qianyj/rfdetr_ningde/sam2_logs/coco_finetune
+  experiment_log_dir: /home/nosudo/qianyj/rfdetr_ningde/checkpoints/sam/finetuned-model
 
 # SLURM args if running on a cluster
 submitit:

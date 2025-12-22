@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-可视化 COCO/SAM 标注（bbox）以检查质量。
+可视化 COCO 标注（bbox）以检查质量。
 
-默认读取 datasets/sam/<split>/annotations/_annotations.coco.json
+默认读取 datasets/coco/<split>/annotations/_annotations.coco.json
 和对应的 images/ 目录，绘制后输出到 output 目录。
 """
 
@@ -26,9 +26,9 @@ def load_coco(json_path: Path):
     return images, cats, per_image
 
 
-def visualize_split(sam_root: Path, split: str, output_dir: Path, draw_text: bool = True):
-    ann_path = sam_root / split / "annotations" / "_annotations.coco.json"
-    img_root = sam_root / split / "images"
+def visualize_split(coco_root: Path, split: str, output_dir: Path, draw_text: bool = True):
+    ann_path = coco_root / split / "annotations" / "_annotations.coco.json"
+    img_root = coco_root / split / "images"
     if not ann_path.exists() or not img_root.exists():
         print(f"[{split}] 未找到标注或图像目录，跳过")
         return
@@ -67,8 +67,8 @@ def visualize_split(sam_root: Path, split: str, output_dir: Path, draw_text: boo
 
 def main():
     parser = argparse.ArgumentParser(description="Visualize COCO annotations")
-    parser.add_argument("--sam-root", type=Path, default=Path("datasets/sam"),
-                        help="SAM 根目录（含 train/val/test）")
+    parser.add_argument("--coco-root", type=Path, default=Path("datasets/coco"),
+                        help="COCO 根目录（含 train/val/test）")
     parser.add_argument("--splits", nargs="+", default=["train", "val", "test"],
                         help="要可视化的子集列表")
     parser.add_argument("--output", type=Path, default=Path("viz_output"),
@@ -77,7 +77,7 @@ def main():
     args = parser.parse_args()
 
     for split in args.splits:
-        visualize_split(args.sam_root, split, args.output, draw_text=not args.no_text)
+        visualize_split(args.coco_root, split, args.output, draw_text=not args.no_text)
 
     print(f"全部完成，结果在 {args.output}")
 
@@ -88,7 +88,7 @@ if __name__ == "__main__":
 
 # 使用示例
 # python datasets/utils/visualize_annotations.py \
-#   --sam-root datasets/coco \
+#   --coco-root datasets/coco \
 #   --splits train val \
 #   --output datasets/coco/viz_output
 # 如不需要类别文字，加 --no-text

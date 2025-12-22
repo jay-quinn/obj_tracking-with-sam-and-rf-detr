@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """
-验证 SAM/COCO 标注文件的完整性：
+验证 COCO 标注文件的完整性：
 - 必要字段存在：info/images/annotations/categories
 - ID 唯一性：image_id、annotation_id、category_id
 - 引用有效性：annotation 的 image_id/category_id 必须存在
 - 文件存在性：images 中的 file_name 在对应 images/ 目录中存在
 - 数值合理性：bbox 非负，area >= 0
 
-默认检查 datasets/sam 下的 train/val/test 三个 split，可用 --splits 覆盖。
+默认检查 dataset 下的 train/val/test 三个 split，可用 --splits 覆盖。
 """
 
 import argparse
@@ -18,10 +18,10 @@ from typing import Dict, List, Tuple, Set
 
 REQUIRED_TOP_KEYS = {"info", "images", "annotations", "categories"}
 
-
 def load_json(path: Path):
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data, None
     except Exception as e:
         return None, f"读取或解析 JSON 失败: {e}"
 
@@ -97,14 +97,14 @@ def validate_file(json_path: Path, images_dir: Path) -> Tuple[List[str], List[st
 
 def main():
     parser = argparse.ArgumentParser(description="Validate COCO annotations completeness")
-    parser.add_argument("--sam-root", type=Path, default=Path("datasets/sam"), help="SAM 根目录")
+    parser.add_argument("--coco-root", type=Path, default=Path("datasets/coco"), help="COCO 根目录")
     parser.add_argument("--splits", nargs="+", default=["train", "val", "test"], help="要检查的 splits 列表")
     args = parser.parse_args()
 
     all_errors = 0
     for split in args.splits:
-        json_path = args.sam_root / split / "annotations" / "_annotations.coco.json"
-        images_dir = args.sam_root / split / "images"
+        json_path = args.coco_root / split / "annotations" / "_annotations.coco.json"
+        images_dir = args.coco_root / split / "images"
         print(f"\n[{split}] 检查 {json_path}")
         if not json_path.exists():
             print(f"  ✗ 文件不存在")
@@ -133,4 +133,4 @@ if __name__ == "__main__":
 # 使用示例
 # python datasets/utils/validate_annotations.py
 # 或指定根目录、子集
-# python datasets/utils/validate_annotations.py --sam-root datasets/sam --splits train val
+# python datasets/utils/validate_annotations.py --coco-root datasets/coco --splits train val

@@ -52,6 +52,6 @@ python training/train.py \
 
 echo "============================================"
 echo "训练完成！"
-echo "检查点保存位置: ../../sam2_logs/coco_finetune/checkpoints"
-echo "TensorBoard日志: ../../sam2_logs/coco_finetune/tensorboard"
+echo "检查点保存位置: ../../checkpoints/sam/finetuned-model/checkpoints"
+echo "TensorBoard日志: ../../checkpoints/sam/finetuned-model/tensorboard"
 echo "============================================"

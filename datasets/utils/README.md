@@ -40,16 +40,16 @@ datasets/utils/yolo_to_coco.py 功能概述：
 - 类别名称来源：
 - 优先从 `--classes-file` 读取（每行一个类别名）
 - 若未提供，则默认使用 `class_<id>`
-- 将原始图像复制到输出目录 `datasets/sam/<split>/images/`
+- 将原始图像复制到输出目录 `datasets/coco/<split>/images/`
 
 ---
 
 ### 输出
 
 - 为每个 split 生成 COCO 标注文件：
-datasets/sam/<split>/annotations/annotations.coco.json
+datasets/coco/<split>/annotations/annotations.coco.json
 - 同时复制对应图像到：
-datasets/sam/<split>/images/
+datasets/coco/<split>/images/
 - 若目录不存在，将自动创建
 
 ---
@@ -57,7 +57,7 @@ datasets/sam/<split>/images/
 ### 参数说明
 
 - `--yolo-root`：YOLO 数据集根目录（默认 `datasets/yolo`）
-- `--sam-root`：输出数据集根目录（默认 `datasets/sam`）
+- `--coco-root`：输出数据集根目录（默认 `datasets/coco`）
 - `--classes-file`：可选的类别名称文件（每行一个类名）
 
 
@@ -97,7 +97,7 @@ datasets/sam/<split>/images/
 
 ## 3. **validate_annotations.py**
 
-用于校验 `datasets/sam/{train,val,test}/annotations/annotations.coco.json`
+用于校验 `datasets/coco/{train,val,test}/annotations/annotations.coco.json`
 与对应 `images/` 目录之间的一致性与完整性。
 
 ---
@@ -151,7 +151,7 @@ datasets/sam/<split>/images/
 
 ### 命令行参数
 
-- `--sam-root`：SAM 数据集根目录（默认 `datasets/sam`）
+- `--coco-root`：coco 数据集根目录（默认 `datasets/coco`）
 - `--splits`：需要检查的子集列表（默认 `train val test`）
 
 ---
@@ -166,19 +166,19 @@ python datasets/utils/validate_annotations.py
 #### 指定根目录与子集
 ```bash
 python datasets/utils/validate_annotations.py \
-  --sam-root /path/to/sam \
+  --coco-root /path/to/coco \
   --splits train val
 ```
 
 ## 4. **visualize_annotations.py**
 可视化 annotations.coco.json 中的标注结果（绘制 bbox 与可选类别名），便于快速检查数据质量。
-支持 datasets/sam/{train,val,test} 结构；也可指定任意 --sam-root 与子集列表。
+支持 datasets/coco/{train,val,test} 结构；也可指定任意 --coco-root 与子集列表。
 
 ---
 
 ### 输入
-- 标注文件：<sam-root>/<split>/annotations/_annotations.coco.json
-- 图像目录：<sam-root>/<split>/images/
+- 标注文件：<coco-root>/<split>/annotations/_annotations.coco.json
+- 图像目录：<coco-root>/<split>/images/
 - COCO 字段要求：images、annotations、categories（用于取类别名称）
 
 ---
@@ -195,7 +195,7 @@ python datasets/utils/visualize_annotations.py
 ```
 指定根目录与子集:
 ```bash
-python datasets/utils/visualize_annotations.py --sam-root datasets/sam --splits train val
+python datasets/utils/visualize_annotations.py --coco-root datasets/coco --splits train val
 ```
 指定输出目录、不绘制类别名:
 ```bash
