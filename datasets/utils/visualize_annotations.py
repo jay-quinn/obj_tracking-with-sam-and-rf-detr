@@ -84,11 +84,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
-
-# 使用示例
-# python datasets/utils/visualize_annotations.py \
-#   --coco-root datasets/coco \
-#   --splits train val \
-#   --output datasets/coco/viz_output
-# 如不需要类别文字，加 --no-text
