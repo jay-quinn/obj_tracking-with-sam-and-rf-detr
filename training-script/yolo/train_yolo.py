@@ -12,7 +12,7 @@ def main():
     parser = argparse.ArgumentParser(description='YOLO模型训练')
     parser.add_argument('--data', type=str, required=True,
                         help='数据集YAML文件路径')
-    parser.add_argument('--model', type=str, default='yolo11n.pt',
+    parser.add_argument('--model', type=str, default='../../checkpoints/yolo/original-model/yolo11n.pt',
                         help='预训练模型路径')
     parser.add_argument('--epochs', type=int, default=50,
                         help='训练轮数')
