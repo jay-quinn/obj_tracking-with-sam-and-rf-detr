@@ -103,8 +103,8 @@ def start_flask_service():
 
         # 加载配置
         yolo_weights = os.path.join(PROJECT_ROOT, 'checkpoints/yolo/finetuned-model/yolo11n_best.pt')
-        data_yaml = os.path.join(PROJECT_ROOT, 'datasets/yolo/dataset_split/data.yaml')
-        sam2_checkpoint = os.path.join(PROJECT_ROOT, 'checkpoints/sam/finetuned-model/checkpoint_40.pt')
+        data_yaml = os.path.join(PROJECT_ROOT, 'datasets/yolo/data.yaml')
+        sam2_checkpoint = os.path.join(PROJECT_ROOT, 'checkpoints/sam/finetuned-model/sam2_hiera_small_checkpoint_40.pt')
         sam2_config = 'sam2_hiera_s.yaml'
 
         # 加载类别名称
