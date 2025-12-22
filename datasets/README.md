@@ -4,10 +4,12 @@
 
 ## 目录结构
 
-- `yolo/` - YOLO格式标注数据
-- `sam/` - SAM格式标注数据
+- `yolo/` - YOLO格式标注数据，用于yolo训练
+- `coco/` - coco格式标注数据, 用于rf_detr微调
 - `labeling-tools/` - 标注工具及相关资源
 - `utils/` - 数据处理和格式转换工具
+- `sam_pre` — 转 SAM2 前的标注数据（每图一 JSON）
+- `sam2/` — SAM2 训练适配格式（per-image JSON）
 
 ## 数据组织
 

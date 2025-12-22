@@ -1,0 +1,5 @@
+train: /home/nosudo/qianyj/rfdetr_ningde/datasets/yolo/train/images
+val: /home/nosudo/qianyj/rfdetr_ningde/datasets/yolo/val/images
+
+nc: 4  # 类别数量（你只标注了机械臂，所以nc=1）
+names: ['yellow_gripper','white_gripper','rack','tray']  # 类别名称（与LabelImg标注的类别名一致，若你标为'gripper'则改这里）

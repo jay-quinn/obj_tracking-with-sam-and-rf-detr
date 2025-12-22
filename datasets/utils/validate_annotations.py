@@ -96,14 +96,14 @@ def validate_file(json_path: Path, images_dir: Path) -> Tuple[List[str], List[st
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Validate SAM/COCO annotations completeness")
+    parser = argparse.ArgumentParser(description="Validate COCO annotations completeness")
     parser.add_argument("--sam-root", type=Path, default=Path("datasets/sam"), help="SAM 根目录")
     parser.add_argument("--splits", nargs="+", default=["train", "val", "test"], help="要检查的 splits 列表")
     args = parser.parse_args()
 
     all_errors = 0
     for split in args.splits:
-        json_path = args.sam_root / split / "annotations" / "annotations.coco.json"
+        json_path = args.sam_root / split / "annotations" / "_annotations.coco.json"
         images_dir = args.sam_root / split / "images"
         print(f"\n[{split}] 检查 {json_path}")
         if not json_path.exists():

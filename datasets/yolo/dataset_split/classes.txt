@@ -1,4 +1,0 @@
-yello_gripper
-white_gripper
-rack
-tray

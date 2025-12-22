@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-将 YOLO 数据集（train/val/test 子目录，含 images/ 与 labels/）转换为 COCO/SAM 结构：
-datasets/sam/<split>/images/
-datasets/sam/<split>/annotations/_annotations.coco.json
+将 YOLO 数据集（train/val/test 子目录，含 images/ 与 labels/）转换为 COCO 结构：
+datasets/coco/<split>/images/
+datasets/coco/<split>/annotations/_annotations.coco.json
 
 YOLO 标注格式：<class> <cx> <cy> <w> <h> （归一化 0-1）
 COCO bbox 格式： [x, y, w, h] 像素坐标
@@ -52,15 +52,15 @@ def collect_images(images_dir: Path) -> List[Path]:
     return sorted(files)
 
 
-def convert_split(split: str, yolo_root: Path, sam_root: Path, class_names: Dict[int, str]):
+def convert_split(split: str, yolo_root: Path, coco_root: Path, class_names: Dict[int, str]):
     images_dir = yolo_root / split / "images"
     labels_dir = yolo_root / split / "labels"
     if not images_dir.exists() or not labels_dir.exists():
         print(f"[{split}] 跳过，未找到 images 或 labels 目录")
         return
 
-    out_img_dir = sam_root / split / "images"
-    out_ann_dir = sam_root / split / "annotations"
+    out_img_dir = coco_root / split / "images"
+    out_ann_dir = coco_root / split / "annotations"
     out_ann_dir.mkdir(parents=True, exist_ok=True)
     out_img_dir.mkdir(parents=True, exist_ok=True)
 
@@ -142,16 +142,16 @@ def convert_split(split: str, yolo_root: Path, sam_root: Path, class_names: Dict
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Convert YOLO (train/val/test) to COCO/SAM structure")
+    parser = argparse.ArgumentParser(description="Convert YOLO (train/val/test) to COCO structure")
     parser.add_argument("--yolo-root", type=Path, default=Path("datasets/yolo"), help="含 train/val/test 的 YOLO 根目录")
-    parser.add_argument("--sam-root", type=Path, default=Path("datasets/sam"), help="输出 SAM 结构根目录")
+    parser.add_argument("--coco-root", type=Path, default=Path("datasets/coco"), help="输出 coco 结构根目录")
     parser.add_argument("--classes-file", type=Path, help="类别名称文件（每行一个类名），可选")
     args = parser.parse_args()
 
     class_names = load_classes(args.classes_file)
 
     for split in ["train", "val", "test"]:
-        convert_split(split, args.yolo_root, args.sam_root, class_names)
+        convert_split(split, args.yolo_root, args.coco_root, class_names)
 
 
 if __name__ == "__main__":
@@ -160,5 +160,5 @@ if __name__ == "__main__":
 # 使用示例
 # python datasets/utils/yolo_to_coco.py \
 #   --yolo-root datasets/yolo \
-#   --sam-root datasets/sam \
+#   --coco-root datasets/coco \
 #   --classes-file classes.txt   # 可选
