@@ -30,9 +30,9 @@ CUDA_VISIBLE_DEVICES=3 python train_yolo.py \
 3. 
 #### 标准yolo11模型
 python train_yolo.py --data ../datasets/yolo --model 'yolo11n.pt'
-#### 模型yolo11_0
+#### 模型yolo11_0  针对小尺度目标检测
 python train_yolo.py --data ../datasets/yolo --model "./cfg/models/11/yolo11_0.yaml"
-#### 模型yolo11_1
+#### 模型yolo11_1  针对轻量化目标检测
 python train_yolo.py --data ../datasets/yolo --model "./cfg/models/11/yolo11_1.yaml"
 #### 模型yolo11_2
 python train_yolo.py --data ../datasets/yolo --model "./cfg/models/11/yolo11_2.yaml"
